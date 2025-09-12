@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Structured Concurrency in Java</title>
+    
+    <!-- Reveal.js CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/dist/reveal.css">
+    <!-- THEME: Change the theme by replacing 'black' with any of these options:
+         black, white, league, beige, sky, night, serif, simple, solarized, blood, moon -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/dist/theme/black.css">
+    
+    <!-- Theme for code syntax highlighting -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/plugin/highlight/monokai.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/custom.css">
+    <!-- Slide size adjustments -->
+    <link rel="stylesheet" href="css/slide-adjustments.css">
+</head>
+<body>
+    <div class="reveal">
+        <div class="slides">
+            <!-- Title Slide -->
+            <section data-background-gradient="linear-gradient(45deg, #1e3c72, #2a5298)">
+                <h1>Structured Concurrency in JVM</h1>
+                <p>
+                    <small>Created by <strong>Filip Egeric</strong> and <strong>AI</strong></small>
+                </p>
+                <div class="java-logo">☕</div>
+            </section>
+
+            <!-- Agenda -->
+            <section>
+                <h2>Agenda</h2>
+                <ul class="agenda-list">
+                    <li class="fragment fade-in">Introduction & Setting the Goals</li>
+                    <li class="fragment fade-in">Concurrency vs Parallelism: The Basics</li>
+                    <li class="fragment fade-in">The Need for Structure in Concurrency</li>
+                    <li class="fragment fade-in">Unstructured Concurrency in JVM: Futures & Executors</li>
+                    <li class="fragment fade-in">Structured Concurrency in Practice
+                        <ul>
+                            <li>Project Reactor (Reactive Streams)</li>
+                            <li>Kotlin Coroutines</li>
+                            <li>Java Virtual Threads & StructuredTaskScope</li>
+                        </ul>
+                    </li>
+                    <li class="fragment fade-in">Wrap-up</li>
+                </ul>
+            </section>
+
+            <!-- Introduction & Setting the Goals -->
+            <section>
+                <h2>Introduction & Setting the Goals</h2>
+                <div class="fragment-container">
+                    <p class="fragment">🏗️ A programming paradigm that treats concurrent operations as a single unit of work</p>
+                    <p class="fragment">
+                        🎯 Goals of this talk:
+                    </p>
+                    <ul class="fragment">
+                        <li>Understand concurrency fundamentals</li>
+                        <li>Recognize problems with traditional approaches</li>
+                        <li>Explore structured solutions across JVM ecosystem</li>
+                        <li>Apply best practices to your codebase</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Concurrency vs Parallelism -->
+            <section>
+                <h2>Concurrency vs Parallelism: The Basics</h2>
+                <div class="two-column">
+                    <div>
+                        <h4 class="fragment">⏲️ Concurrency</h4>
+                        <ul class="fragment">
+                            <li>Dealing with multiple tasks over time</li>
+                            <li>About task structure and composition</li>
+                            <li>Can occur on a single-core CPU</li>
+                            <li>Example: Single-threaded event loop (Node.js)</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="fragment">⚙️ Parallelism</h4>
+                        <ul class="fragment">
+                            <li>Executing multiple tasks simultaneously</li>
+                            <li>About execution and performance</li>
+                            <li>Requires multiple execution units</li>
+                            <li>Example: Map-reduce on a cluster</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="fragment highlight-box">
+                    "Concurrency is about dealing with lots of things at once.<br>
+                    Parallelism is about doing lots of things at once."<br>
+                    <small>- Rob Pike</small>
+                </div>
+            </section>
+
+            <!-- The Need for Structure -->
+            <section>
+                <h2>The Need for Structure in Concurrency</h2>
+                <div class="fragment-container">
+                    <p class="fragment">❌ <strong>Without structure:</strong> Tasks exist independently of their parent context</p>
+                    <p class="fragment">⚠️ <strong>Results in:</strong> Leaks, complex error handling, and cancellation challenges</p>
+                    <p class="fragment">✅ <strong>With structure:</strong> Tasks are tied to their parent's lifecycle</p>
+                    <p class="fragment">🎯 <strong>Benefits:</strong> Clear boundaries, automatic cleanup, and reliable error propagation</p>
+                </div>
+                <div class="fragment" style="margin-top: 1rem; text-align: center;">
+                    <div style="background-color: #333; padding: 20px; border-radius: 10px; display: inline-block;">
+                        <p style="text-align: center; margin: 0;">Structured: Parent-Child Task Relationships</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Unstructured Concurrency -->
+            <section>
+                <h2>Unstructured Concurrency in JVM</h2>
+                <h3>Futures & Executors</h3>
+                <div class="fragment">
+                    <pre><code class="java" data-trim>
+// Traditional approach with Futures and ExecutorService
+ExecutorService executor = Executors.newCachedThreadPool();
+try {
+    Future&lt;String&gt; user = executor.submit(() -&gt; fetchUser());
+    Future&lt;String&gt; order = executor.submit(() -&gt; fetchOrder());
+    
+    // What if one fails? Memory leaks? 
+    return user.get() + order.get();
+} catch (Exception e) {
+    // Error handling is complex
+    // What about in-flight tasks?
+    // How to propagate cancellation?
+} finally {
+    executor.shutdown(); // Often forgotten!
+}
+                    </code></pre>
+                </div>
+                <div class="fragment">
+                    <h4>⚠️ Common Issues</h4>
+                    <ul>
+                        <li>Thread leaks and resource exhaustion</li>
+                        <li>Complex error handling across tasks</li>
+                        <li>Difficult cancellation propagation</li>
+                        <li>Awkward timeout management</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Structured Concurrency in Practice -->
+            <section>
+                <h2>Structured Concurrency in Practice</h2>
+                <h3>Three Approaches in the JVM Ecosystem</h3>
+                <ul>
+                    <li class="fragment">Project Reactor (Reactive Streams)</li>
+                    <li class="fragment">Kotlin Coroutines</li>
+                    <li class="fragment">StructuredTaskScope (Still not stable)</li>
+                </ul>
+            </section>
+
+            <!-- Project Reactor: Introduction -->
+            <section>
+                <h2>Project Reactor: Introduction</h2>
+                <div class="two-column">
+                    <div>
+                        <p class="fragment"><strong>What is Reactive Programming?</strong></p>
+                        <ul class="fragment compact-list">
+                            <li>Programming paradigm focused on data streams</li>
+                            <li>Asynchronous data flow processing</li>
+                            <li>Event-driven architecture</li>
+                            <li>Non-blocking by design</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <p class="fragment"><strong>Project Reactor</strong></p>
+                        <ul class="fragment compact-list">
+                            <li>Java implementation of Reactive Streams</li>
+                            <li>Created by Pivotal (Spring)</li>
+                            <li>Foundation of Spring WebFlux</li>
+                            <li>Two core types: <code>Mono&lt;T&gt;</code> and <code>Flux&lt;T&gt;</code></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="fragment highlight-box">
+                    Reactive = Responsive + Resilient + Elastic + Message-driven
+                </div>
+            </section>
+            
+            <!-- Project Reactor: Core Types -->
+            <section>
+                <h2>Project Reactor: Core Types</h2>
+                <div class="two-column">
+                    <div>
+                        <h4 class="fragment">Mono&lt;T&gt;</h4>
+                        <ul class="fragment compact-list">
+                            <li>0 or 1 element</li>
+                            <li>Completes or errors</li>
+                            <li>Similar to CompletableFuture</li>
+                            <li>Used for single-value operations</li>
+                        </ul>
+                        <pre class="fragment"><code class="java" data-trim>
+Mono&lt;User&gt; userMono = 
+    userService.findById(userId);
+                        </code></pre>
+                    </div>
+                    <div>
+                        <h4 class="fragment">Flux&lt;T&gt;</h4>
+                        <ul class="fragment compact-list">
+                            <li>0 to N elements</li>
+                            <li>Async sequence of items</li>
+                            <li>Like a reactive Stream</li>
+                            <li>Used for collections/streams</li>
+                        </ul>
+                        <pre class="fragment"><code class="java" data-trim>
+Flux&lt;Order&gt; orderFlux = 
+    orderService.findByUserId(userId);
+                        </code></pre>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>Demo</h2>
+            </section>
+
+            <section>
+                <h2>Challenge 1</h2>
+                <p>Add reviews to the hotel</p>
+                <p><em>ReactiveHotelsController, ReactiveReviewsRepository</em></p>
+            </section>
+
+            <section>
+                <h2>Challenge 2</h2>
+                <p>Add recommendations to the hotel in <em>ReactiveHotelsController</em></p>
+                <p>Recommendations should be all hotels that have +/- 0.1 rating of the current hotel</p>
+            </section>
+           
+            <!-- Kotlin Coroutines: Introduction -->
+            <section>
+                <h2>Kotlin Coroutines: Introduction</h2>
+                <div class="two-column">
+                    <div>
+                        <p class="fragment"><strong>What are Coroutines?</strong></p>
+                        <ul class="fragment compact-list">
+                            <li>Lightweight threads (not OS threads)</li>
+                            <li>Can be suspended and resumed</li>
+                            <li>Non-blocking by design</li>
+                            <li>Sequential-looking async code</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <p class="fragment"><strong>Key Advantages</strong></p>
+                        <ul class="fragment compact-list">
+                            <li>Extremely lightweight (millions possible)</li>
+                            <li>Built-in structured concurrency</li>
+                            <li>First-class cancellation</li>
+                            <li>Simple composition with async/await pattern</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="fragment highlight-box">
+                    Think of coroutines as "suspendable computations"
+                </div>
+            </section>
+            
+            <!-- Kotlin Coroutines: Suspending Functions -->
+            <section>
+                <h2>Kotlin Coroutines: Suspending Functions</h2>
+                <div class="two-column">
+                    <div>
+                        <h4 class="fragment">Regular Functions</h4>
+                        <pre class="fragment"><code class="kotlin" data-trim>
+// Blocks the calling thread
+fun fetchUserBlocking(): User {
+    Thread.sleep(1000) // Blocks thread
+    return User("John")
+}
+                        </code></pre>
+                        <p class="fragment" style="font-size: 0.8em; color: #ff8a80;">❌ Blocks thread while waiting</p>
+                    </div>
+                    <div>
+                        <h4 class="fragment">Suspending Functions</h4>
+                        <pre class="fragment"><code class="kotlin" data-trim>
+// Suspends coroutine, not thread
+suspend fun fetchUser(): User {
+    delay(1000) // Suspends coroutine
+    return User("John")
+}
+                        </code></pre>
+                        <p class="fragment" style="font-size: 0.8em; color: #69f0ae;">✅ Frees thread while waiting</p>
+                    </div>
+                </div>
+                <div class="fragment">
+                    <p>The <code>suspend</code> modifier:</p>
+                    <ul class="compact-list">
+                        <li>Signals that a function may suspend without blocking a thread</li>
+                        <li>Can only be called from other suspending functions or coroutine builders</li>
+                        <li>Enables structured concurrency under the hood</li>
+                    </ul>
+                </div>
+            </section>
+            
+            <!-- Kotlin Coroutines: Coroutine Builders -->
+            <section>
+                <h2>Kotlin Coroutines: Coroutine Builders</h2>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                    <div class="fragment">
+                        <h4><code>launch</code> - Fire and Forget</h4>
+                        <pre><code class="kotlin" data-trim>
+val job = scope.launch {
+    // New coroutine that executes concurrently
+    fetchAndProcessData()
+}
+// Do other work immediately
+job.join() // Wait for completion if needed
+                        </code></pre>
+                        <p style="font-size: 0.8em;">Returns a Job; doesn't return a result</p>
+                    </div>
+                    <div class="fragment">
+                        <h4><code>async</code> - Return a Result</h4>
+                        <pre><code class="kotlin" data-trim>
+val deferred = scope.async {
+    // New coroutine with result
+    fetchData()
+}
+// Do other work immediately
+val result = deferred.await() // Get result
+                        </code></pre>
+                        <p style="font-size: 0.8em;">Returns a Deferred<T>; can await result</p>
+                    </div>
+                    <div class="fragment">
+                        <h4><code>runBlocking</code> - Bridge to Regular Code</h4>
+                        <pre><code class="kotlin" data-trim>
+// Blocks the current thread
+runBlocking {
+    delay(1000) // Suspends coroutine
+}
+// Continues after coroutine completes
+                        </code></pre>
+                        <p style="font-size: 0.8em;">Blocks thread until coroutines complete</p>
+                    </div>
+                    <div class="fragment">
+                        <h4><code>coroutineScope</code> - Structured Concurrency</h4>
+                        <pre><code class="kotlin" data-trim>
+suspend fun process() = coroutineScope {
+    // Scope that ensures all children complete
+    // before the function returns
+    async { task1() }
+    async { task2() }
+}
+                        </code></pre>
+                        <p style="font-size: 0.8em;">Suspends instead of blocking; respects structure</p>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Kotlin Coroutines: Structured Concurrency -->
+            <section>
+                <h2>Kotlin Coroutines: Structured Concurrency</h2>
+                <pre><code class="kotlin" data-trim >
+suspend fun fetchBoth(): String = coroutineScope {
+    // Start concurrent tasks as children of this scope
+    val user = async { fetchUser() }
+    val order = async { fetchOrder() }
+    
+    // If any child fails, all others are cancelled
+    // and the exception is propagated
+    
+    user.await() + order.await() // Wait for results
+} // Scope ensures all children complete before returning
+                </code></pre>
+                <div class="fragment">
+                    <h4>Structured Concurrency Principles:</h4>
+                    <ul class="compact-list">
+                        <li>Parent-child hierarchy of coroutines</li>
+                        <li>Children are automatically cancelled when parent completes</li>
+                        <li>Exceptions propagate up the hierarchy</li>
+                        <li>Scope tracks all coroutines for proper cleanup</li>
+                    </ul>
+                </div>
+            </section>
+            
+            <!-- Kotlin Coroutines: Error Handling -->
+            <section>
+                <h2>Kotlin Coroutines: Error Handling</h2>
+                <div class="two-column">
+                    <div>
+                        <h4 class="fragment">Try-Catch Pattern</h4>
+                        <pre class="fragment"><code class="kotlin" data-trim>
+suspend fun fetchSafely() = coroutineScope {
+    try {
+        val user = async { fetchUser() }
+        val order = async { fetchOrder() }
+        user.await() + order.await()
+    } catch (e: Exception) {
+        // Handle exception
+        "Default fallback"
+    }
+}
+                        </code></pre>
+                    </div>
+                    <div>
+                        <h4 class="fragment">SupervisorScope</h4>
+                        <pre class="fragment"><code class="kotlin" data-trim>
+suspend fun fetchIndependently() = supervisorScope {
+    // Children failures don't affect siblings
+    val user = async { fetchUser() }
+    val order = async { fetchOrder() }
+    
+    val userResult = runCatching { user.await() }.getOrNull()
+    val orderResult = runCatching { order.await() }.getOrNull()
+    combineResults(userResult, orderResult)
+}
+                        </code></pre>
+                    </div>
+                </div>
+                <div class="fragment highlight-box">
+                    Structured error handling: Failures flow naturally through the coroutine hierarchy
+                </div>
+            </section>
+            
+            <!-- Kotlin Coroutines: Cancellation -->
+            <section>
+                <h2>Kotlin Coroutines: Cancellation</h2>
+                <pre><code class="kotlin" data-trim data-line-numbers="1-4|6-10|12-16">
+// Automatic propagation of cancellation
+val job = scope.launch {
+    val result = withTimeout(1000) { // Cancels after 1 second
+        fetchSlowOperation() // Automatically cancelled
+    }
+}
+    
+// Manual cancellation
+val deferred = scope.async { fetchData() }
+job.cancel() // Cancel one coroutine
+scope.cancel() // Cancel all coroutines in scope
+
+// Cooperative cancellation
+suspend fun cooperativeFetch() {
+    while (isActive) { // Check if cancelled
+        yield() // Suspension point, checks cancellation
+        doWork()
+    }
+}
+                </code></pre>
+                <div class="fragment">
+                    <p>Cancellation is cooperative but built into the core APIs</p>
+                    <p>All standard suspending functions are cancellation-aware!</p>
+                </div>
+            </section>
+            
+            <!-- Kotlin Coroutines: Context & Dispatchers -->
+            <section>
+                <h2>Kotlin Coroutines: Context & Dispatchers</h2>
+                <div class="two-column">
+                    <div>
+                        <h4 class="fragment">CoroutineContext</h4>
+                        <ul class="fragment compact-list">
+                            <li>Carries execution context information</li>
+                            <li>Composed of elements like Job, dispatcher, name</li>
+                            <li>Inherited by child coroutines</li>
+                            <li>Can be modified for specific needs</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="fragment">Dispatchers</h4>
+                        <pre class="fragment"><code class="kotlin" data-trim>
+// UI thread
+launch(Dispatchers.Main) { 
+    updateUI()
+}
+
+// Thread pool for CPU-intensive work
+launch(Dispatchers.Default) {
+    computeData()
+}
+
+// Thread pool for I/O operations
+launch(Dispatchers.IO) {
+    fetchFromNetwork()
+}
+                        </code></pre>
+                    </div>
+                </div>
+                <p class="fragment">Context elements enable powerful structured concurrency patterns!</p>
+            </section>
+            
+            <!-- Kotlin Coroutines: Benefits for Structured Concurrency -->
+            <section>
+                <h2>Kotlin Coroutines: Benefits</h2>
+                <div class="benefits-grid">
+                    <div class="benefit-card fragment">
+                        <h4>🔄 Readability</h4>
+                        <p>Sequential code for async operations</p>
+                    </div>
+                    <div class="benefit-card fragment">
+                        <h4>📦 Composition</h4>
+                        <p>Easy to combine async operations</p>
+                    </div>
+                    <div class="benefit-card fragment">
+                        <h4>🛑 Cancellation</h4>
+                        <p>First-class support with propagation</p>
+                    </div>
+                    <div class="benefit-card fragment">
+                        <h4>🛡️ Error Handling</h4>
+                        <p>Natural try-catch semantics</p>
+                    </div>
+                </div>
+                <p class="fragment highlight-box">✅ Structured concurrency principles baked into the language design</p>
+            </section>
+
+            <section>
+                <h2>Demo</h2>
+            </section>
+
+
+            <section>
+                <h2>Challenge 3</h2>
+                <p>Add reviews to the hotel</p>
+                <p><em>CoroutinesHotelsController, ReactiveReviewsRepository</em></p>
+            </section>
+
+            <section>
+                <h2>Challenge 4</h2>
+                <p>Add recommendations to the hotel in <em>CoroutinesHotelsController</em></p>
+                <p>Recommendations should be all hotels that have +/- 0.1 rating of the current hotel</p>
+            </section>
+
+            <section>
+                <h2>Challenge 5</h2>
+                <p>Return prices as soon as the first 3 providers return</p>
+                <p><em>PricesController</em></p>
+            </section>
+            
+
+
+            <!-- Java Virtual Threads & StructuredTaskScope -->
+            <section>
+                <h2>Java Virtual Threads & StructuredTaskScope</h2>
+                <pre><code class="java" data-trim data-line-numbers="1-3|5-7|9-11">
+try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {
+    // Start concurrent tasks
+    Supplier&lt;String&gt; user = scope.fork(() -&gt; fetchUser());
+    Supplier&lt;String&gt; order = scope.fork(() -&gt; fetchOrder());
+    
+    // Wait for all to complete
+    scope.join().throwIfFailed(); // Wait and propagate exceptions
+    
+    // Tasks completed successfully
+    return user.get() + order.get();
+} // Scope auto-closes, cleaning up resources
+                </code></pre>
+                <p class="fragment highlight-box">✅ Automatic resource management & error handling</p>
+            </section>
+
+            <!-- Wrap-up -->
+            <section data-background-gradient="linear-gradient(45deg, #2a5298, #1e3c72)">
+                <h1>Wrap-up</h1>
+                <div class="fragment-container compact-list">
+                    <p class="fragment">✅ Structure brings reliability, readability, and maintainability</p>
+                    <p class="fragment">✅ Multiple approaches: Reactor, Coroutines, Virtual Threads</p>
+                    <p class="fragment">✅ Java's StructuredTaskScope provides native support</p>
+                    <p class="fragment">✅ Start adopting structured patterns today!</p>
+                </div>
+                <div class="fragment" style="margin-top: 1rem;">
+                    <h3>Questions?</h3>
+                    <div class="social-links">
+                        <p>🔗 <a href="https://openjdk.org/jeps/428">JEP 428</a> | <a href="https://kotlinlang.org/docs/coroutines-overview.html">Kotlin Coroutines</a> | <a href="https://projectreactor.io/">Project Reactor</a></p>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Theme selector has been removed. To change the theme, modify the CSS link in the head section. -->
+
+    <!-- Reveal.js JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/dist/reveal.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/plugin/notes/notes.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/plugin/markdown/markdown.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/plugin/highlight/highlight.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
