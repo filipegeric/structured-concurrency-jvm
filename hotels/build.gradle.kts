@@ -27,7 +27,7 @@ dependencies {
 	implementation("io.projectreactor.kotlin:reactor-kotlin-extensions")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
 	implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
-//    implementation("io.arrow-kt:arrow-fx-coroutines:2.1.2")
+    implementation("io.arrow-kt:arrow-fx-coroutines:2.1.2")
 
     implementation("io.r2dbc:r2dbc-h2")
 	runtimeOnly("com.h2database:h2")
