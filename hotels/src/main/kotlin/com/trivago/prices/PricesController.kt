@@ -13,7 +13,7 @@ private val logger = LoggerFactory.getLogger(PricesController::class.java)
 class PricesController(private val providers: List<PriceProvider>) {
 
     @GetMapping("/{hotelId}")
-    suspend fun fetchPrices(@PathVariable hotelId: Int): Map<String, List<Price>> {
+    fun fetchPrices(@PathVariable hotelId: Int): Map<String, List<Price>> {
         logger.info("Fetching prices for hotel with id: $hotelId")
 
         return providers.associate { it.name to it.fetchPrices(hotelId) }
