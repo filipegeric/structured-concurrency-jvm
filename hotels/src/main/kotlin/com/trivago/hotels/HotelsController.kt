@@ -9,7 +9,7 @@ import org.springframework.web.server.ResponseStatusException
 import reactor.core.publisher.Mono
 
 @RestController
-@RequestMapping("coroutines/hotels")
+@RequestMapping("/hotels")
 class HotelsController(
     private val hotelsRepository: HotelsRepository,
 ) {
