@@ -6,10 +6,10 @@ import org.springframework.stereotype.Repository
 import reactor.core.publisher.Flux
 import java.time.Duration
 
-private val logger = LoggerFactory.getLogger(ReactiveReviewsRepository::class.java)
+private val logger = LoggerFactory.getLogger(ReviewsRepository::class.java)
 
 @Repository
-class ReactiveReviewsRepository(private val db: DatabaseClient) {
+class ReviewsRepository(private val db: DatabaseClient) {
     fun findByHotelId(hotelId: Int): Flux<Review> {
         logger.info("Fetching reviews for hotel with id: $hotelId")
         return db.sql("select * from reviews where hotel_id = :hotelId")

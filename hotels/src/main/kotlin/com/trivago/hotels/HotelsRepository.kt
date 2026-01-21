@@ -7,10 +7,10 @@ import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 import java.time.Duration
 
-private val logger = LoggerFactory.getLogger(ReactiveHotelsRepository::class.java)
+private val logger = LoggerFactory.getLogger(HotelsRepository::class.java)
 
 @Repository
-class ReactiveHotelsRepository(private val db: DatabaseClient) {
+class HotelsRepository(private val db: DatabaseClient) {
     fun findById(id: Int, fail: Boolean = false): Mono<Hotel> {
         logger.info("Fetching hotel with id: $id")
         return db
