@@ -11,6 +11,10 @@ private val logger = LoggerFactory.getLogger(HotelsRepository::class.java)
 
 @Repository
 class HotelsRepository(private val db: DatabaseClient) {
+
+    /**
+     * takes around 2 seconds usually
+     */
     fun findById(id: Int, fail: Boolean = false): Mono<Hotel> {
         logger.info("Fetching hotel with id: $id")
         return db
@@ -24,6 +28,9 @@ class HotelsRepository(private val db: DatabaseClient) {
             .doFinally { logger.info("[${it.name}] Done fetching hotel with id: $id") }
     }
 
+    /**
+     * takes around 2 seconds usually
+     */
     fun findByRatingBetween(bottom: Double, top: Double): Flux<Hotel> {
         logger.info("Fetching hotels with rating between: $bottom and $top")
         return db

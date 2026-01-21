@@ -10,6 +10,9 @@ private val logger = LoggerFactory.getLogger(ReviewsRepository::class.java)
 
 @Repository
 class ReviewsRepository(private val db: DatabaseClient) {
+    /**
+     * takes around 4 seconds usually
+     */
     fun findByHotelId(hotelId: Int): Flux<Review> {
         logger.info("Fetching reviews for hotel with id: $hotelId")
         return db.sql("select * from reviews where hotel_id = :hotelId")
