@@ -13,6 +13,7 @@ class HotelsApplication {
     @Bean
     fun demo() = CommandLineRunner {
         doDemo()
+        repeat(20) { println() }
     }
 
     fun doDemo() {
